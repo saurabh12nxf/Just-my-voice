@@ -140,10 +140,8 @@ demo = build_app()
 
 
 if __name__ == "__main__":
-    # Preload once at startup so the first button click responds quickly.
-    get_extractor()
-    demo.launch(
-        server_name="127.0.0.1",
-        server_port=None,
-        theme=gr.themes.Soft(),
-    )
+    # Preload locally if checkpoint is already on disk; otherwise load lazily so
+    # cloud hosts (e.g. Hugging Face Spaces) bind their HTTP port immediately.
+    if Path("models/wesep_english/avg_model.pt").exists():
+        get_extractor()
+    demo.launch(theme=gr.themes.Soft())
