@@ -1,5 +1,9 @@
 # Personalized Background-Voice Suppressor
 
+[![Live Demo on Hugging Face Spaces](https://img.shields.io/badge/🤗%20Live%20Demo-Hugging%20Face%20Spaces-blue)](https://huggingface.co/spaces/saurabh12nxf/just-my-voice)
+
+> **Try it live:** [https://huggingface.co/spaces/saurabh12nxf/just-my-voice](https://huggingface.co/spaces/saurabh12nxf/just-my-voice)
+
 A local **Target Speaker Extraction (TSE)** tool for students and remote workers taking calls from shared rooms. Given a 5–10 second clean reference clip of your voice and a mixed room recording (containing your voice plus another person talking), it extracts your voice and suppresses the background speaker.
 
 Built on PyTorch, TorchAudio, and the [WeSep (`wesep_2024`)](https://github.com/wenet-e2e/wesep/tree/wesep_2024) `BSRNN + ECAPA-TDNN` architecture, with a local Gradio UI (supporting in-browser microphone recording and file upload) and reproducible PyTorch fine-tuning and evaluation scripts.
@@ -16,7 +20,8 @@ Built on PyTorch, TorchAudio, and the [WeSep (`wesep_2024`)](https://github.com/
 
 ## Project Structure
 
-- `app.py` — Gradio web UI (mic recording + file upload, VAD/normalization toggles, side-by-side playback)
+- `app.py` — Gradio web UI (mic recording + file upload, VAD/normalization toggles, side-by-side playback, ZeroGPU support)
+- `packages.txt` — Linux system dependencies (`ffmpeg`, `libportaudio2`) for Hugging Face Spaces
 - `src/infer.py` — Reusable `VoiceExtractor` inference & preprocessing module
 - `src/prepare_librispeech_mix.py` — Speaker-disjoint LibriSpeech `dev-clean` mixture generator
 - `src/metrics.py` — Pure-PyTorch SI-SDR loss, SI-SDR (dB), and pause-suppression metric

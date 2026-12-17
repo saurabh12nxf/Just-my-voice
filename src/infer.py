@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 import os
@@ -23,6 +24,24 @@ torch.set_num_threads(min(8, os.cpu_count() or 4))
 
 
 DEFAULT_MODEL_DIR = Path("models/wesep_english")
+
+
+@contextmanager
+def _allow_wesep_checkpoint_load():
+    """PyTorch >= 2.6 defaults torch.load(..., weights_only=True), which rejects
+    older wesep_2024 checkpoints. Temporarily set weights_only=False for trusted loads.
+    """
+    orig_load = torch.load
+
+    def _compat_load(*args, **kwargs):
+        kwargs.setdefault("weights_only", False)
+        return orig_load(*args, **kwargs)
+
+    torch.load = _compat_load
+    try:
+        yield
+    finally:
+        torch.load = orig_load
 
 
 @dataclass
@@ -143,15 +162,16 @@ class VoiceExtractor:
         has_local = (self.model_dir / "avg_model.pt").exists() and (
             self.model_dir / "config.yaml"
         ).exists()
-        if has_local:
-            self.extractor = wesep.load_model_local(str(self.model_dir))
-        elif self.model_dir == DEFAULT_MODEL_DIR:
-            # Fresh clone / Hugging Face Spaces fallback: downloads pretrained English model.
-            self.extractor = wesep.load_model("english")
-        else:
-            raise FileNotFoundError(
-                f"Model checkpoint not found in '{self.model_dir}'."
-            )
+        with _allow_wesep_checkpoint_load():
+            if has_local:
+                self.extractor = wesep.load_model_local(str(self.model_dir))
+            elif self.model_dir == DEFAULT_MODEL_DIR:
+                # Fresh clone / Hugging Face Spaces fallback: downloads pretrained English model.
+                self.extractor = wesep.load_model("english")
+            else:
+                raise FileNotFoundError(
+                    f"Model checkpoint not found in '{self.model_dir}'."
+                )
         self.extractor.set_device(device)
         # We run mono conversion and VAD explicitly in preprocess_audio / trim_reference_with_vad.
         self.extractor.set_vad(False)

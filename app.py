@@ -4,14 +4,42 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from urllib.request import urlretrieve
 import gradio as gr
+import torch
+
+try:
+    import spaces
+    _gpu_decorator = spaces.GPU
+except ImportError:
+    def _gpu_decorator(fn):
+        return fn
 
 from src.infer import ExtractionResult, get_extractor, save_wav
 
 
 UI_OUTPUT_DIR = Path("outputs/ui_runs")
+DEMO_DIR = Path("samples/wesep_demo")
+DEMO_URLS = {
+    "mixture.wav": "https://huggingface.co/spaces/wenet-e2e/wesep-tse-2speaker-demo/resolve/main/examples/mixture.wav",
+    "enroll_1.wav": "https://huggingface.co/spaces/wenet-e2e/wesep-tse-2speaker-demo/resolve/main/examples/enroll_1.wav",
+    "enroll_2.wav": "https://huggingface.co/spaces/wenet-e2e/wesep-tse-2speaker-demo/resolve/main/examples/enroll_2.wav",
+}
 
 
+def ensure_demo_samples() -> None:
+    """Download public WeSep demo WAVs if missing (avoids binary files in Spaces git)."""
+    DEMO_DIR.mkdir(parents=True, exist_ok=True)
+    for filename, url in DEMO_URLS.items():
+        dest = DEMO_DIR / filename
+        if not dest.exists():
+            try:
+                urlretrieve(url, str(dest))
+            except Exception:
+                pass
+
+
+@_gpu_decorator
 def run_extraction(
     reference_path: str | None,
     mixture_path: str | None,
@@ -25,6 +53,8 @@ def run_extraction(
         raise gr.Error("Please record or upload the mixed room clip (Clip 2).")
 
     extractor = get_extractor()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    extractor.extractor.set_device(device)
     try:
         result: ExtractionResult = extractor.extract_from_files(
             mix_path=mixture_path,
@@ -49,7 +79,7 @@ def run_extraction(
 
     duration_sec = len(result.extracted_audio) / result.sample_rate
     summary = (
-        f"**Extraction complete in {result.elapsed_seconds:.2f}s** (CPU)\n\n"
+        f"**Extraction complete in {result.elapsed_seconds:.2f}s** ({device.upper()})\n\n"
         f"- **Mixture input:** {result.mix_orig_sr} Hz, {result.mix_orig_channels} ch "
         f"-> mono {result.sample_rate} Hz ({duration_sec:.2f}s)\n"
         f"- **Reference input:** {result.ref_orig_sr} Hz, {result.ref_orig_channels} ch "
@@ -61,6 +91,7 @@ def run_extraction(
 
 def build_app() -> gr.Blocks:
     """Create the Gradio Blocks interface."""
+    ensure_demo_samples()
     with gr.Blocks(title="Personalized Background-Voice Suppressor") as demo:
         gr.Markdown(
             "# Personalized Background-Voice Suppressor\n"
